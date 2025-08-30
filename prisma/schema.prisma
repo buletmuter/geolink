@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Link {
+  id               String         @id @default(uuid())
+  slug             String         @unique
+  defaultTargetUrl String
+  safeFallbackUrl  String?
+  countryRules     String         // JSON array of { countryCode: string; targetUrl: string }
+  blockedCountries String         // JSON array of country codes
+  vpnFilterCountries String       // JSON array of country codes for VPN filtering
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  
+  clickEvents      ClickEvent[]
+  dailyStats       DailyLinkStats[]
+}
+
+model ClickEvent {
+  id             String   @id @default(uuid())
+  linkId         String
+  link           Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  occurredAt     DateTime @default(now())
+  countryCode    String?
+  result         String   // redirected | blocked | safe_redirect
+  ipType         String?  // residential | mobile | datacenter | unknown
+  userAgentHash  String?
+  referrerDomain String?
+  
+  @@index([linkId, occurredAt])
+}
+
+model DailyLinkStats {
+  id          String   @id @default(uuid())
+  linkId      String
+  link        Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  date        DateTime
+  totalClicks Int      @default(0)
+  byCountry   String   // JSON map country -> count
+  
+  @@unique([linkId, date])
+  @@index([linkId, date])
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
